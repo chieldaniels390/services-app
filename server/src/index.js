@@ -18,6 +18,10 @@ if (!config.paystack.secretKey) {
   console.log('Paystack is in TEST mode - no real money moves.');
 }
 
+if (config.map.tileUrl.includes('basemaps.cartocdn.com') && !config.map.hasKey) {
+  console.warn('MAP_TILE_KEY is not set - CARTO maps will show "API KEY REQUIRED". Get a free key at https://carto.com/basemaps/apikey');
+}
+
 const buildProblem = clientBuildProblem();
 if (buildProblem) {
   console.warn(`\n*** ${buildProblem}\n*** Run "npm start" from the project root (it builds first), or "npm run build", then restart.\n`);

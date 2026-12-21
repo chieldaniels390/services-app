@@ -1,3 +1,9 @@
+/** Adds the tile provider's API key to the tile URL as `key=...`. */
+export function withTileKey(url, key) {
+  if (!key) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(key)}`;
+}
+
 function codespaceUrl() {
   const { CODESPACE_NAME: name, GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: domain } = process.env;
   return name && domain ? `https://${name}-${process.env.PORT ?? 4000}.${domain}` : null;
@@ -68,7 +74,9 @@ export const config = {
   // host. The tile servers at tile.openstreetmap.org block apps like this one (403 "Access blocked").
   // Any XYZ tile URL works; {s} picks a subdomain, {r} becomes "@2x" on high-DPI screens.
   map: {
-    tileUrl: process.env.MAP_TILE_URL ?? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    // CARTO needs a free API key (carto.com/basemaps/apikey); without one its tiles say "API KEY REQUIRED".
+    tileUrl: withTileKey(process.env.MAP_TILE_URL ?? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', process.env.MAP_TILE_KEY),
+    hasKey: Boolean(process.env.MAP_TILE_KEY),
     subdomains: process.env.MAP_TILE_SUBDOMAINS ?? 'abcd',
     attribution: process.env.MAP_TILE_ATTRIBUTION
       ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
