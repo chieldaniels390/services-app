@@ -373,6 +373,8 @@ In Codespaces, `APP_URL` (used for Paystack's return address and Share my job li
 
 ### Configuration
 
+Put settings in a `.env` file in the project root (copy `.env.example`); `npm start`, `npm run dev` and `npm run seed` read it. Variables set in the shell take priority.
+
 | Variable | Default | |
 | --- | --- | --- |
 | `PORT` | `4000` | |
@@ -399,6 +401,7 @@ In Codespaces, `APP_URL` (used for Paystack's return address and Share my job li
 | `VAPID_SUBJECT` | `mailto:support@example.com` | Contact address for push services |
 | `PAYSTACK_BASE_URL` | `https://api.paystack.co` | Only changed for tests |
 | `DEFAULT_LAT` / `DEFAULT_LNG` | Johannesburg | Default map centre |
+| `MAP_TILE_KEY` | – | **Required for CARTO tiles.** Free key from [carto.com/basemaps/apikey](https://carto.com/basemaps/apikey); without it every tile says "API KEY REQUIRED". Added to the tile URL as `?key=` |
 | `MAP_TILE_URL` | CARTO Dark Matter | Any XYZ tile URL. For CARTO's light style use `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png` with `MAP_TILES_DARK=false` |
 | `MAP_TILE_ATTRIBUTION` | OpenStreetMap + CARTO credit | Must match the tile provider's terms |
 | `MAP_TILE_SUBDOMAINS` / `MAP_TILE_MAX_ZOOM` / `MAP_TILES_DARK` | `abcd` / `20` / `true` | |

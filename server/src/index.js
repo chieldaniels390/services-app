@@ -1,6 +1,6 @@
 import { createApp } from './app.js';
 import { clientBuildProblem } from './clientBuild.js';
-import { config } from './config.js';
+import { config, paystackKeyProblem } from './config.js';
 import { openDb } from './db.js';
 
 if (process.env.NODE_ENV === 'production' && !process.env.TOKEN_SECRET) {
@@ -12,10 +12,17 @@ if (!(config.platformFeeRate >= 0 && config.platformFeeRate < 1)) {
   console.error('PLATFORM_FEE_RATE must be a fraction between 0 and 1, e.g. 0.15 for 15%');
   process.exit(1);
 }
+const keyProblem = paystackKeyProblem(config.paystack.secretKey);
 if (!config.paystack.secretKey) {
   console.warn('PAYSTACK_SECRET_KEY is not set - customers will not be able to book until it is.');
+} else if (keyProblem) {
+  console.warn(`\n*** PAYSTACK_SECRET_KEY ${keyProblem}.\n*** Fix it in .env (Paystack dashboard > Settings > API Keys & Webhooks > Test Secret Key), save, and restart.\n`);
 } else if (config.paystack.secretKey.startsWith('sk_test_')) {
   console.log('Paystack is in TEST mode - no real money moves.');
+}
+
+if (config.map.tileUrl.includes('basemaps.cartocdn.com') && !config.map.hasKey) {
+  console.warn('MAP_TILE_KEY is not set - CARTO maps will show "API KEY REQUIRED". Get a free key at https://carto.com/basemaps/apikey');
 }
 
 const buildProblem = clientBuildProblem();

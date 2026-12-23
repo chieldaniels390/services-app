@@ -1,3 +1,19 @@
+/** Explains what's wrong with a Paystack secret key, or returns null if it looks right. Never echoes the key. */
+export function paystackKeyProblem(key) {
+  if (!key) return null;
+  if (/^pk_/.test(key)) return 'is a public key (pk_...). Use the SECRET key, which starts with sk_test_';
+  if (!/^sk_(test|live)_/.test(key)) return 'should start with sk_test_ (test mode) or sk_live_';
+  if (/\s/.test(key)) return 'contains spaces or line breaks - put only the key after the = sign, nothing else on that line';
+  if (!/^sk_(test|live)_[A-Za-z0-9]+$/.test(key)) return 'contains characters a Paystack key never has - check you copied only the key';
+  return null;
+}
+
+/** Adds the tile provider's API key to the tile URL as `key=...`. */
+export function withTileKey(url, key) {
+  if (!key) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(key)}`;
+}
+
 function codespaceUrl() {
   const { CODESPACE_NAME: name, GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: domain } = process.env;
   return name && domain ? `https://${name}-${process.env.PORT ?? 4000}.${domain}` : null;
@@ -19,7 +35,8 @@ export const config = {
   // In GitHub Codespaces this defaults to the forwarded address of PORT (the built app).
   appUrl: (process.env.APP_URL ?? codespaceUrl() ?? 'http://localhost:5173').replace(/\/$/, ''),
   paystack: {
-    secretKey: process.env.PAYSTACK_SECRET_KEY ?? '',
+    // Trimmed, and stray quotes removed, so a key pasted into .env with extra spaces still works.
+    secretKey: (process.env.PAYSTACK_SECRET_KEY ?? '').trim().replace(/^['"]|['"]$/g, ''),
     baseUrl: process.env.PAYSTACK_BASE_URL ?? 'https://api.paystack.co',
   },
   // Service radius for pros who haven't set their own service area (around their live location).
@@ -68,7 +85,9 @@ export const config = {
   // host. The tile servers at tile.openstreetmap.org block apps like this one (403 "Access blocked").
   // Any XYZ tile URL works; {s} picks a subdomain, {r} becomes "@2x" on high-DPI screens.
   map: {
-    tileUrl: process.env.MAP_TILE_URL ?? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    // CARTO needs a free API key (carto.com/basemaps/apikey); without one its tiles say "API KEY REQUIRED".
+    tileUrl: withTileKey(process.env.MAP_TILE_URL ?? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', process.env.MAP_TILE_KEY),
+    hasKey: Boolean(process.env.MAP_TILE_KEY),
     subdomains: process.env.MAP_TILE_SUBDOMAINS ?? 'abcd',
     attribution: process.env.MAP_TILE_ATTRIBUTION
       ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
