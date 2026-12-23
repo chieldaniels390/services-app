@@ -44,7 +44,7 @@ export default function AuthPage({ mode }) {
 
         {isRegister && <label>Full name<input required autoComplete="name" {...field('name')} /></label>}
         <label>Email<input required type="email" autoComplete="email" {...field('email')} /></label>
-        {isRegister && <label>Phone<input type="tel" autoComplete="tel" {...field('phone')} /></label>}
+        {isRegister && <label>Mobile number (needed to reset your password)<input type="tel" autoComplete="tel" {...field('phone')} /></label>}
         <label>Password<input required type="password" minLength={isRegister ? 8 : undefined} autoComplete={isRegister ? 'new-password' : 'current-password'} {...field('password')} /></label>
 
         {isRegister && role === 'provider' && (
@@ -65,6 +65,7 @@ export default function AuthPage({ mode }) {
 
         {error && <p className="error">{error}</p>}
         <button className="btn primary lg block" disabled={busy}>{isRegister ? 'Create account' : 'Sign in'}</button>
+        {!isRegister && <p className="muted small center"><Link to="/forgot">Forgot your password?</Link></p>}
         <p className="muted small center">
           {isRegister ? <>Have an account? <Link to="/login">Sign in</Link></> : <>New here? <Link to="/register">Create an account</Link></>}
         </p>

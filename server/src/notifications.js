@@ -180,7 +180,7 @@ export function createNotifier({ db, emit, push, sms, appUrl, defaultCountryCode
         urgency: n.channels.sms ? 'high' : 'normal',
       }));
     }
-    if (n.channels.sms && sms) track(sendSms(userId, n.sms, jobId, type));
+    if (n.channels.sms && sms) track(sendSms(userId, { body: n.sms, jobId, type }));
   }
 
   /** Texts a number that doesn't belong to a user (e.g. the safety team's on-call phone). */
@@ -196,13 +196,18 @@ export function createNotifier({ db, emit, push, sms, appUrl, defaultCountryCode
     })());
   }
 
-  async function sendSms(userId, body, jobId, type) {
+  /** Account security texts: sent even if the user turned job texts off. logBody is what the SMS log keeps. */
+  function sendSecuritySms(userId, type, { body, logBody }) {
+    if (sms) track(sendSms(userId, { body, logBody, type, always: true }));
+  }
+
+  async function sendSms(userId, { body, logBody = body, jobId = null, type, always = false }) {
     const user = db.prepare('SELECT phone, sms_enabled FROM users WHERE id = ?').get(userId);
     const to = toE164(user?.phone, defaultCountryCode);
-    if (!user?.sms_enabled || !to) return;
+    if (!to || (!always && !user.sms_enabled)) return;
     const { lastInsertRowid } = db.prepare(`
       INSERT INTO sms_messages (user_id, job_id, type, to_number, body, provider) VALUES (?, ?, ?, ?, ?, ?)`)
-      .run(userId, jobId, type, to, body, sms.name);
+      .run(userId, jobId, type, to, logBody, sms.name);
     const id = Number(lastInsertRowid);
     try {
       const result = await sms.send({ to, body });
@@ -231,5 +236,5 @@ export function createNotifier({ db, emit, push, sms, appUrl, defaultCountryCode
     return list(userId);
   }
 
-  return { notify, smsTo, list, markRead, idle: () => Promise.all([...inFlight]) };
+  return { notify, smsTo, sendSecuritySms, list, markRead, idle: () => Promise.all([...inFlight]) };
 }

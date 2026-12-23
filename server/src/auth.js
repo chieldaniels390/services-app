@@ -14,18 +14,20 @@ export function verifyPassword(password, stored) {
   return timingSafeEqual(expected, actual);
 }
 
-const sign = (data) => createHmac('sha256', config.tokenSecret).update(data).digest('base64url');
+/** Keyed hash with the server's secret, for tokens and one-time codes. */
+export const sign = (data) => createHmac('sha256', config.tokenSecret).update(data).digest('base64url');
 
 export function createToken(user) {
   const payload = Buffer.from(JSON.stringify({
     sub: user.id,
     role: user.role,
+    v: user.token_version ?? 0,
     exp: Math.floor(Date.now() / 1000) + config.tokenTtlSeconds,
   })).toString('base64url');
   return `${payload}.${sign(payload)}`;
 }
 
-/** Returns { sub, role } for a valid token, otherwise null. */
+/** Returns { sub, role, v } for a valid token, otherwise null. Check v with isCurrent: a password reset raises it. */
 export function readToken(token) {
   if (typeof token !== 'string') return null;
   const [payload, signature] = token.split('.');
@@ -40,3 +42,6 @@ export function readToken(token) {
     return null;
   }
 }
+
+/** False once the user's password has been reset since the token was issued. Tokens from before versions existed count as 0. */
+export const isCurrent = (claims, user) => (claims.v ?? 0) === user.token_version;

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import express from 'express';
 import { Server } from 'socket.io';
-import { createToken, hashPassword, readToken, verifyPassword } from './auth.js';
+import { createToken, hashPassword, isCurrent, readToken, verifyPassword } from './auth.js';
 import { config } from './config.js';
 import { transaction } from './db.js';
 import { HttpError, badRequest, conflict, forbidden } from './errors.js';
@@ -14,6 +14,7 @@ import { createAdminService } from './admin.js';
 import { CLIENT_DIST } from './clientBuild.js';
 import { DISPUTE_REASONS } from './disputes.js';
 import { createNotifier } from './notifications.js';
+import { createPasswordResetService } from './passwordReset.js';
 import { createPaystack } from './paystack.js';
 import { toE164 } from './phone.js';
 import { MAX_PHOTO_BYTES, createProviderService } from './providers.js';
@@ -38,8 +39,10 @@ export function createApp({
   now = () => new Date(),
   // How often to book due repeat visits and release "book again" jobs; 0 turns it off (tests drive it directly).
   schedulerIntervalMs = 60_000,
+  trustProxy = config.trustProxy,
 }) {
   const app = express();
+  app.set('trust proxy', trustProxy); // makes req.ip the visitor's address, not the proxy's
   const server = createServer(app);
   const io = new Server(server, { cors: { origin: true } });
 
@@ -68,14 +71,15 @@ export function createApp({
     server.on('close', () => clearInterval(timer));
     setTimeout(() => runScheduler().catch((err) => console.error('Scheduler failed:', err)), 1000).unref();
   }
+  const passwordReset = createPasswordResetService({ db, notifier, smsEnabled: Boolean(smsProvider), now });
   const { payments, disputes } = jobs;
   const verification = createVerificationService({ db, uploadDir, notify, notifyAdmins, notifier });
   const admin = createAdminService({ db, jobs, verification });
 
-  const findUser = (id) => db.prepare('SELECT id, role, name, email, phone, sms_enabled FROM users WHERE id = ?').get(id);
+  const findUser = (id) => db.prepare('SELECT id, role, name, email, phone, sms_enabled, token_version FROM users WHERE id = ?').get(id);
 
   function profileOf(fullUser) {
-    const { sms_enabled: smsEnabled, ...rest } = fullUser;
+    const { sms_enabled: smsEnabled, token_version: _version, ...rest } = fullUser;
     const user = { ...rest, smsEnabled: smsEnabled !== 0 };
     if (user.role === 'customer') return { ...user, ...jobs.reviews.summary(user.id) };
     if (user.role !== 'provider') return user;
@@ -106,7 +110,7 @@ export function createApp({
   const auth = (role) => (req, _res, next) => {
     const claims = readToken(req.get('authorization')?.replace(/^Bearer /, ''));
     const user = claims && findUser(claims.sub);
-    if (!user) throw new HttpError(401, 'Please sign in');
+    if (!user || !isCurrent(claims, user)) throw new HttpError(401, 'Please sign in');
     if (role && user.role !== role) throw forbidden(`Only ${role}s can do that`);
     req.user = user;
     next();
@@ -229,6 +233,32 @@ export function createApp({
     }
     failedLogins.delete(key);
     const user = findUser(row.id);
+    res.json({ token: createToken(user), user: profileOf(user) });
+  });
+
+  // Limits per address on top of the per-account ones, so one visitor can't send codes to many people.
+  let resetRequests = [];
+  const RESET_WINDOW_MS = 60 * 60 * 1000;
+  const MAX_RESET_REQUESTS = 20;
+
+  // Same answer whether or not the account exists.
+  api.post('/auth/password/forgot', (req, res) => {
+    const time = Date.now();
+    resetRequests = resetRequests.filter((r) => r.time > time - RESET_WINDOW_MS);
+    if (resetRequests.filter((r) => r.ip === req.ip).length >= MAX_RESET_REQUESTS) {
+      throw new HttpError(429, 'Too many requests - try again in an hour');
+    }
+    resetRequests.push({ ip: req.ip, time });
+    passwordReset.request(req.body?.email);
+    res.json({ ok: true });
+  });
+
+  api.post('/auth/password/reset', (req, res) => {
+    const { email, code, password } = req.body ?? {};
+    const user = findUser(passwordReset.reset(email, code, password));
+    io.in(`user:${user.id}`).disconnectSockets(true);
+    const prefix = `${user.email.toLowerCase()}|`;
+    for (const key of failedLogins.keys()) if (key.startsWith(prefix)) failedLogins.delete(key);
     res.json({ token: createToken(user), user: profileOf(user) });
   });
 
@@ -510,7 +540,7 @@ export function createApp({
   io.use((socket, next) => {
     const claims = readToken(socket.handshake.auth?.token);
     const user = claims && findUser(claims.sub);
-    if (!user) return next(new Error('unauthorized'));
+    if (!user || !isCurrent(claims, user)) return next(new Error('unauthorized'));
     socket.data.user = user;
     next();
   });
