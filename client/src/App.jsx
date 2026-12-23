@@ -4,6 +4,7 @@ import { api } from './api.js';
 import { useSession, useSocketEvent } from './session.jsx';
 import Landing from './pages/Landing.jsx';
 import AuthPage from './pages/AuthPage.jsx';
+import ForgotPassword from './pages/ForgotPassword.jsx';
 import CustomerHome from './pages/CustomerHome.jsx';
 import ProviderHome from './pages/ProviderHome.jsx';
 import JobPage from './pages/JobPage.jsx';
@@ -83,6 +84,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={home} />
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <AuthPage mode="login" />} />
+        <Route path="/forgot" element={user ? <Navigate to="/" replace /> : <ForgotPassword />} />
         <Route path="/register" element={user ? <Navigate to="/" replace /> : <AuthPage mode="register" />} />
         <Route path="/jobs/:id" element={<RequireUser><JobPage /></RequireUser>} />
         <Route path="/history" element={<RequireUser><History /></RequireUser>} />

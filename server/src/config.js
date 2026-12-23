@@ -19,7 +19,18 @@ function codespaceUrl() {
   return name && domain ? `https://${name}-${process.env.PORT ?? 4000}.${domain}` : null;
 }
 
+/**
+ * How many proxies sit in front of the app, so it sees each visitor's real address (see TRUST_PROXY in the README).
+ * Only a number is accepted: Express's "trust everything" setting would let visitors fake their address.
+ */
+export function proxyHops(value) {
+  const hops = Number(value || 0);
+  if (!Number.isInteger(hops) || hops < 0) throw new Error('TRUST_PROXY must be the number of proxies in front of the app, e.g. 1');
+  return hops;
+}
+
 export const config = {
+  trustProxy: proxyHops(process.env.TRUST_PROXY),
   port: Number(process.env.PORT ?? 4000),
   dbFile: process.env.DB_FILE ?? 'services.db',
   // Verification documents (IDs, selfies). Keep this outside any public folder and back it up securely.

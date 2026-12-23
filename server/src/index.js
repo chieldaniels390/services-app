@@ -21,6 +21,15 @@ if (!config.paystack.secretKey) {
   console.log('Paystack is in TEST mode - no real money moves.');
 }
 
+if (process.env.NODE_ENV === 'production') {
+  if (!process.env.TRUST_PROXY) {
+    console.warn('TRUST_PROXY is not set - behind a host\'s proxy, all visitors share one address and can lock each other out of signing in. Set it to 1 for most hosts, or 0 if there is no proxy.');
+  }
+  if (config.sms.provider === 'console') {
+    console.warn('SMS_PROVIDER is "console" - texts, including password reset codes, are only printed in this log. Set twilio or bulksms.');
+  }
+}
+
 if (config.map.tileUrl.includes('basemaps.cartocdn.com') && !config.map.hasKey) {
   console.warn('MAP_TILE_KEY is not set - CARTO maps will show "API KEY REQUIRED". Get a free key at https://carto.com/basemaps/apikey');
 }

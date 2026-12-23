@@ -276,6 +276,17 @@ CREATE TABLE IF NOT EXISTS emergency_alerts (
 );
 CREATE INDEX IF NOT EXISTS emergency_alerts_status ON emergency_alerts (status, id);
 
+-- Password reset codes sent by SMS. Only a keyed hash of each code is stored.
+CREATE TABLE IF NOT EXISTS password_resets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  used INTEGER NOT NULL DEFAULT 0,
+  created_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS password_resets_user ON password_resets (user_id, id);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -299,6 +310,8 @@ const ADDED_COLUMNS = [
   ['provider_profiles', 'verified_by', 'INTEGER'],
   ['payments', 'refunded_cents', 'INTEGER NOT NULL DEFAULT 0'],
   ['users', 'sms_enabled', 'INTEGER NOT NULL DEFAULT 1'],
+  // Raised by a password reset, which signs out every device.
+  ['users', 'token_version', 'INTEGER NOT NULL DEFAULT 0'],
   // Where and when a pro works. NULLs mean "around my live location, any time".
   ['provider_profiles', 'service_lat', 'REAL'],
   ['provider_profiles', 'service_lng', 'REAL'],

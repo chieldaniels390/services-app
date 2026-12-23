@@ -190,7 +190,7 @@ Every event goes through one place (`server/src/notifications.js`), which decide
   - Tapping a notification opens the job.
   - Signing out unlinks the browser, so the next person on that device doesn't get the previous user's alerts.
   - Pushes are only sent to the browser vendors' push services, so a user can't make the server send requests to an internal address.
-- **SMS:** only for the three key customer moments. Messages are plain ASCII (so each fits in one SMS) and include a link to the job.
+- **SMS:** only for the three key customer moments, plus emergency alerts and password reset codes. Messages are plain ASCII (so each fits in one SMS) and include a link to the job.
   - Numbers are normalised to international format, so `082 555 1234` becomes `+27825551234`.
   - Customers can turn texts off in Settings.
   - Every SMS attempt is logged and shown on the admin job page, with its status and any error.
@@ -247,7 +247,15 @@ It prints a generated password once, or set `ADMIN_PASSWORD` to choose one (12+ 
 
 **Refunds.** Every refund goes through one code path, whether it's a customer cancellation, an automatic duplicate-payment refund, an admin refund or a dispute refund. The amount is reserved before calling Paystack, so two admins clicking at once can't refund more than was paid.
 
-**Sign-in protection.** After 10 failed attempts for the same email from the same IP address, sign-in is blocked for 15 minutes.
+**Sign-in protection.** After 10 failed attempts for the same email from the same IP address, sign-in is blocked for 15 minutes. When the app is hosted behind a proxy, set `TRUST_PROXY` so it sees each visitor's own address. Otherwise everyone looks like one address, and a stranger's wrong guesses can lock out the real user.
+
+**Forgotten passwords.** "Forgot your password?" on the sign-in page texts a 6-digit code to the mobile number on the account.
+- A code works for 10 minutes and 5 tries, and asking for another cancels the previous one. Each account can get 3 codes an hour and 10 a day.
+- Changing the password signs the account out on every other device.
+- The code is sent even if the user turned job texts off. It isn't kept in the SMS log.
+- The page gives the same answer whether or not the account exists. Someone with no number, or an old one, has to contact support.
+- It needs a real `SMS_PROVIDER`. With `console`, the code is only printed in the server log.
+- Admins can't reset by SMS, so a stolen SIM can't open the admin panel. If an admin forgets their password, create a new admin account on the server.
 
 ### Before you go live with real IDs
 
@@ -390,6 +398,7 @@ Put settings in a `.env` file in the project root (copy `.env.example`); `npm st
 | `MAX_SERVICE_RADIUS_KM` | `100` | Largest radius a pro can choose |
 | `UPLOAD_DIR` | `uploads` | Where verification documents are stored. Keep private and backed up |
 | `TOKEN_SECRET` | dev value | **Set this in production** |
+| `TRUST_PROXY` | `0` | Number of proxies in front of the app. **Set to `1` on most hosts.** Leave at `0` if visitors connect directly, or they could fake their address |
 | `CURRENCY` | `ZAR` | ISO code used for display |
 | `LOCALE` | `en-ZA` | Number formatting locale |
 | `PLATFORM_FEE_RATE` | `0.15` | Platform's share of the upfront price (0.15 = 15%). Applies to new bookings |
